@@ -5,34 +5,27 @@ import QtQuick.Layouts
 import RinUI
 
 
-ColumnLayout {
-    // Background image: cover the entire page, scale with window, semi-transparent
-    Image {
-        id: backgroundImage
-        anchors.fill: parent
-        fillMode: Image.PreserveAspectCrop
-        opacity: 0.5
-        Component.onCompleted: {
-            backgroundImage.source = PathManager.images("logo.png")
-        }
-    }
-    // keep the ButtonGroup in case other logic refers to it
-    ButtonGroup {
-        id: videoTypesColumnLayout
-    }
+import QtQuick
+import QtQuick.Layouts
+import RinUI
 
-    // PillButton placed at the bottom center of the page with 10px margin
-    PillButton {
-        id: forcePlayButton
-        text: qsTr("Force Play")
-        icon.name: "ic_fluent_approvals_app_20_regular"
-        checked: true
-        checkable: false
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 10
-        onClicked: {
-            AppCentral.force_play();
+FluentPage {
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.alignment: Qt.AlignCenter
+        spacing: 16
+        SettingCard {
+            Layout.fillWidth: true
+            title: qsTr("CCTV 新闻30分")
+            description: AppCentral.status_message
+        }
+        PillButton {
+            Layout.alignment: Qt.AlignHCenter
+            text: qsTr("立即播放")
+            icon.name: "ic_fluent_play_20_regular"
+            checkable: false
+            onClicked: AppCentral.force_play()
         }
     }
 }

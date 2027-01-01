@@ -1,108 +1,57 @@
 from datetime import datetime, timedelta
-from typing import Any, Dict, Tuple
-from time import sleep
+from threading import Event
+from typing import Any
 
-import json
-from loguru import logger
-
-from directories import CONFIGS_PATH
+from core.config import load_schedule
 
 
 class Timer:
-    config: Dict[str, Any]
+    config: dict[str, Any]
     start_time: datetime
     end_time: datetime
     weekday_name: str
-    weekday_cfg: Dict[str, Any]
+    weekday_cfg: dict[str, Any]
 
-    def __init__(self, force_mode=False) -> None:
+    def __init__(self, force_mode: bool = False) -> None:
         self.force_mode = force_mode
-        cfg_path = CONFIGS_PATH / "schedule.json"
-        logger.debug("Loading schedule config from {}", cfg_path)
-
-        if not cfg_path.exists():
-            logger.error("Schedule config not found at {}", cfg_path)
-            raise FileNotFoundError(f"Config not found: {cfg_path}")
-
-        try:
-            with cfg_path.open("r", encoding="utf-8") as f:
-                self.config = json.load(f)
-        except json.JSONDecodeError as exc:
-            logger.exception("Failed to parse schedule config: {}", exc)
-            raise
-
-        year, month, day, weekday_name, hour, minute, second = self.time()
-        self.weekday_name = weekday_name
-
-        self.schedule = self.config.get("schedule")
-        for weekday in self.schedule:
-            if weekday["weekday"] == self.weekday_name:
-                self.weekday_cfg = weekday
-                break
-        # logger.debug("Schedule config: {}, raw schedule: {}", self.weekday_cfg, self.schedule)
-
-        self.starting_time = self.weekday_cfg.get("startTime")
-
-        stopping_method = self.weekday_cfg.get("closingMethod")
-        stopping_time_lst = self.weekday_cfg.get("endTime")
-        stopping_time_str: str
-
-        # BUG: STRANGERS FORCE MODE CAN CAUSE UNEXPECTED STOP TIME, MAY CAUSE BY TOO MANY NEW OBJECTS. SPILT MIGHT FIX THIS PROBLEM.
-        logger.debug(f"force mode: {self.force_mode}")
-        if stopping_method == "static" and self.force_mode == False:
-            stopping_time_str = str(stopping_time_lst[0][0])+":"+str(stopping_time_lst[0][1])+":"+"00"
-        else:
-            stopping_time_tpl = Timer.time(minute=-stopping_time_lst[1])
-            stopping_time_str = str(stopping_time_tpl[4]) + ":" + str(stopping_time_tpl[5]) + ":" + str(stopping_time_tpl[6])
-        logger.debug(f"stopping_time_str: {stopping_time_str}")
-
-        if not stopping_time_str:
-            logger.warning("No EndTime configured for weekday '{}', defaulting to 23:59:59", self.weekday_name)
-            stopping_time_str = "23:59:59"
-
-        try:
-            end_hour, end_minute, end_second = map(int, stopping_time_str.split(":"))
-        except Exception as exc:
-            logger.exception("Invalid stop_time format '{}' for '{}': {}", stopping_time_str, self.weekday_name, exc)
-            end_hour, end_minute, end_second = 23, 59, 59
-
-        self.start_time = datetime.now()
-        self.end_time = datetime(year, month, day, end_hour, end_minute, end_second)
-        logger.debug(
-            "Timer initialized: start_time={}, end_time={}, weekday={}",
-            self.start_time, self.end_time, self.weekday_name
+        self.config = load_schedule()
+        self.weekday_name = datetime.now().strftime("%A")
+        self.weekday_cfg = next(
+            (entry for entry in self.config["schedule"] if entry["weekday"] == self.weekday_name),
+            {},
         )
-    
+        self.starting_time = self.weekday_cfg.get("startTime", [[0, 0], [0, 0]])
+        end_time = self.weekday_cfg.get("endTime", [[23, 59], 0])
+        end_hour, end_minute = end_time[0]
+        self.start_time = datetime.now()
+        self.end_time = self.start_time.replace(
+            hour=end_hour, minute=end_minute, second=0, microsecond=0
+        )
 
     @staticmethod
-    def time(delta=0, minute=0) -> Tuple[int, int, int, str, int, int, int]:
-        """
-        Return the Tuple:
-        (Year, Month, Day, WeekdayName, Hour, Minute, Second)
-        All types were int, WeekdayName such as 'Monday'.
-        """
-        dt = datetime.now() - timedelta(delta, minute)
+    def time(delta: int = 0, minute: int = 0) -> tuple[int, int, int, str, int, int, int]:
+        dt = datetime.now() - timedelta(days=delta, minutes=minute)
         return dt.year, dt.month, dt.day, dt.strftime("%A"), dt.hour, dt.minute, dt.second
 
     def is_time_to_start(self) -> bool:
-        now_time = (Timer.time()[4], Timer.time()[5])
-        if (self.starting_time[0][0] <= now_time[0] <= self.starting_time[1][0] and
-            self.starting_time[0][1] <= now_time[1] <= self.starting_time[1][1]):
-            return True
-        return False
+        now = datetime.now()
+        current_minute = now.hour * 60 + now.minute
+        start = self.starting_time
+        start_minute = start[0][0] * 60 + start[0][1]
+        end_minute = start[1][0] * 60 + start[1][1]
+        return (
+            start_minute <= current_minute <= end_minute
+            if start_minute <= end_minute
+            else (current_minute >= start_minute or current_minute <= end_minute)
+        )
 
     def is_time_for_stop(self) -> bool:
         """
         Check time for stop.
         Return True when is time for stop.
         """
-        now_dt = datetime.now()
-        remaining = (self.end_time - now_dt).total_seconds()
-        logger.debug("Checking stop time: now={}, end_time={}, remaining_seconds={}", now_dt, self.end_time, remaining)
-        return remaining <= 0
+        return datetime.now() >= self.end_time
 
     @staticmethod
     def wait(second: float = 5) -> None:
-        sleep(second)
-
-
+        Event().wait(second)

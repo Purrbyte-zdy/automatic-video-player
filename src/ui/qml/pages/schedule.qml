@@ -6,59 +6,27 @@ import RinUI
 
 FluentPage {
     id: schedulePage
-    property int nowTimeline : 1
     ColumnLayout {
-        RowLayout {
-            Text {
-                id: timelineName
-                text: qsTr("Timeline %1").arg(schedulePage.nowTimeline)
-                Layout.alignment: Qt.AlignLeft
-            }
-
-            Item { Layout.fillWidth: true } // spacer pushes button to the right
-
-            Button {
-                id: newTimeline
-                text: qsTr("New Timeline")
-                icon.name: "ic_fluent_timeline_20_regular"
-                onClicked: {
-                    AppCentral.new_timeline();
-                    schedulePage.nowTimeline ++;
-                }
-            }
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        spacing: 12
+        Text {
+            text: qsTr("新闻30分自动播放计划")
+            font.pixelSize: 20
         }
-
-        RowLayout {
-            Text {
-                text: qsTr("Playback Time")
-                Layout.alignment: Qt.AlignLeft
-            }
-
-            Item { Layout.fillWidth: true }
-
-            TimePicker {
-                id: playbackTimePicker
-                use24Hour: true
-                onTimeChanged: {
-                    AppCentral.set_time(hour, minute, 0);
-                }
-            }
-        }
-
-        RowLayout {
-            Text {
-                text: qsTr("End Time")
-                Layout.alignment: Qt.AlignLeft
-            }
-
-            Item { Layout.fillWidth: true }
-
-            TimePicker {
-                id: endTimePicker
-                use24Hour: true
-                onTimeChanged: {
-                    AppCentral.set_time(hour, minute, 1);
-                }
+        ListView {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 8
+            model: AppCentral.schedule_model
+            delegate: SettingCard {
+                required property var modelData
+                width: ListView.view.width
+                title: modelData.program
+                description: qsTr("%1  ·  %2  ·  %3")
+                    .arg(modelData.weekday)
+                    .arg(modelData.time)
+                    .arg(modelData.enabled ? qsTr("启用") : qsTr("停用"))
             }
         }
     }

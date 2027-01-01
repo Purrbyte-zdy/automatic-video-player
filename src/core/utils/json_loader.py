@@ -1,4 +1,4 @@
-from json import load, dump
+from json import dump, load
 
 from directories import CONFIGS_PATH
 
@@ -9,14 +9,14 @@ class ConfigEditor:
         self.config_path = CONFIGS_PATH / "settings.json"
 
     def _load(self):
-        with open(self.config_path, 'r', encoding='UTF-8') as f:
+        with open(self.config_path, encoding="UTF-8") as f:
             self.config = load(f)
 
     def _edit(self, key, value):
         self.config[key] = value
 
     def _save(self):
-        with open(self.config_path, 'w', encoding='UTF-8') as f:
+        with open(self.config_path, "w", encoding="UTF-8") as f:
             dump(self.config, f, ensure_ascii=False, indent=2)
 
     def get(self, key):

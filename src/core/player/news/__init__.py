@@ -2,28 +2,26 @@ from json import load
 
 from keyboard import press_and_release
 from loguru import logger
-
 from selenium import webdriver
 from selenium.common import TimeoutException
-from selenium.webdriver.support.wait import WebDriverWait
 from selenium.webdriver.remote.webdriver import WebDriver
-from typing import cast
+from selenium.webdriver.support.wait import WebDriverWait
 
 from directories import CONFIGS_PATH
 
 
-class PlayNews(object):
+class PlayNews:
     def __init__(self) -> None:
         """
         Init the Browser.
         """
 
-        '''
+        """
         to Ref: Use Selenium Manager to manage the driver instead of download by user.
         For More Information: https://www.selenium.dev/zh-cn/documentation/selenium_manager/
-        '''
+        """
 
-        '''
+        """
         The Selenium Manager can use like this:
 
         ```python
@@ -33,18 +31,20 @@ class PlayNews(object):
         ```
 
         it's very convenient. :)
-        '''
-        
-        config_file = CONFIGS_PATH / "settings.json" # Reading Config File.
-        with open(config_file, 'r', encoding='UTF-8') as f:
+        """
+
+        config_file = CONFIGS_PATH / "settings.json"
+        with open(config_file, encoding="UTF-8") as f:
             config = load(f)
+        driver: WebDriver | None = None
+        self.driver: WebDriver | None = None
         try:
-            browser_name = config["browser_name"] # :Now
+            browser_name = config["browser_name"]
 
             # Use Selenium Manager directly by not specifying a local driver
             # executable. Selenium (v4+) will manage the correct driver for
             # the requested browser automatically.
-            match browser_name: # :Now
+            match browser_name:
                 case "Firefox":
                     driver = webdriver.Firefox()
                 case "Chrome":
@@ -54,17 +54,20 @@ class PlayNews(object):
                 case "Safari":
                     driver = webdriver.Safari()
                 case _:
-                    logger.error(f"Unknown Browser Name: {browser_name}")
-                    driver = None
-                    return
+                    raise ValueError(f"Unknown Browser Name: {browser_name}")
 
             logger.success("The Browser has been started.")
-            driver.maximize_window()
             self.driver = driver
-
-        except Exception as e:
-            logger.error(f"The Browser has no started: {e}")
+            driver.maximize_window()
+        except Exception as exc:
+            if driver is not None:
+                try:
+                    driver.quit()
+                except Exception as cleanup_error:
+                    logger.exception("Browser driver cleanup failed: {}", cleanup_error)
+            logger.exception("The browser failed to start: {}", exc)
             self.driver = None
+            raise
 
     def setup_fullscreen(self) -> bool:
         """
@@ -88,7 +91,7 @@ class PlayNews(object):
                                  document.msFullscreenElement);
                     """)
             )
-            logger.success(f"Fullscreen setup successful by F.")
+            logger.success("Fullscreen setup successful by F.")
             return True
         except TimeoutException:
             logger.warning("Fullscreen setup by F failed, trying shift&f.")
@@ -102,7 +105,7 @@ class PlayNews(object):
                                  document.msFullscreenElement);
                     """)
             )
-            logger.success(f"Fullscreen setup successful by shift&f.")
+            logger.success("Fullscreen setup successful by shift&f.")
             return True
         except TimeoutException:
             logger.warning("Fullscreen setup failed.")
@@ -113,5 +116,6 @@ class PlayNews(object):
         Quiting Browser.
         """
         if self.driver:
-            self.driver.quit()
+            driver, self.driver = self.driver, None
+            driver.quit()
             logger.info("The Browser has been closed.")
