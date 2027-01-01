@@ -1,6 +1,7 @@
 from datetime import datetime
 
 import pytest
+from selenium.common.exceptions import TimeoutException
 
 from core.player import selenium_player
 from core.player.news import PlayNews
@@ -25,6 +26,7 @@ class FakeDriver:
         self.paused = True
         self.ended = True
         self.closed = False
+        self.fullscreen = False
         self.video = FakeElement()
         self.play_button = FakeElement(lambda: setattr(self, "paused", False))
         self.switch_to = self
@@ -44,6 +46,8 @@ class FakeDriver:
             return not self.paused
         if "arguments[0].ended" in script:
             return self.ended
+        if "document.fullscreenElement" in script:
+            return self.fullscreen
         if "arguments[0].play()" in script:
             self.paused = False
         return None
@@ -65,6 +69,12 @@ class FakeDriver:
 
 def test_selenium_player_waits_for_video_and_closes_driver(monkeypatch):
     driver = FakeDriver()
+    fullscreen_attempts = []
+    monkeypatch.setattr(
+        selenium_player.SeleniumPlayer,
+        "enter_fullscreen",
+        lambda self: fullscreen_attempts.append(self.driver.paused),
+    )
     monkeypatch.setattr(
         selenium_player,
         "WebDriverWait",
@@ -83,7 +93,33 @@ def test_selenium_player_waits_for_video_and_closes_driver(monkeypatch):
     player.close()
 
     assert driver.paused is False
+    assert fullscreen_attempts == [False]
     assert driver.closed
+
+
+def test_fullscreen_uses_player_shortcut_and_waits_for_fullscreen(monkeypatch):
+    driver = FakeDriver()
+    player = selenium_player.SeleniumPlayer(driver_factory=lambda: driver)
+    pressed_keys = []
+
+    def press_key(key):
+        pressed_keys.append(key)
+        if pressed_keys == ["f", "shift", "f"]:
+            driver.fullscreen = True
+
+    class ImmediateWait:
+        def __init__(self, _driver, _timeout, _poll_frequency):
+            pass
+
+        def until(self, condition):
+            if not condition(driver):
+                raise TimeoutException("fullscreen did not activate")
+
+    monkeypatch.setattr(selenium_player, "press_and_release", press_key)
+    monkeypatch.setattr(selenium_player, "WebDriverWait", ImmediateWait)
+
+    assert player.enter_fullscreen()
+    assert pressed_keys == ["f", "shift", "f"]
 
 
 def test_playback_retries_and_cleans_up(monkeypatch):

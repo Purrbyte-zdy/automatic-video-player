@@ -1,7 +1,9 @@
 from collections.abc import Callable
 
+from keyboard import press_and_release
 from loguru import logger
 from selenium import webdriver
+from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.support import expected_conditions as expected
@@ -80,8 +82,32 @@ class SeleniumPlayer:
         driver.execute_script("arguments[0].play();", video)
         wait.until(lambda current: current.execute_script("return !arguments[0].paused;", video))
         logger.success("CCTV 新闻30分 playback started.")
+        self.enter_fullscreen()
         wait.until(lambda current: current.execute_script("return arguments[0].ended;", video))
         logger.info("CCTV 新闻30分 playback completed.")
+
+    def enter_fullscreen(self) -> bool:
+        driver = self.driver
+        if driver is None:
+            return False
+
+        fullscreen_active = (
+            "return !!(document.fullscreenElement || "
+            "document.webkitFullscreenElement || document.msFullscreenElement);"
+        )
+        for keys in (("f",), ("shift", "f")):
+            try:
+                for key in keys:
+                    press_and_release(key)
+                WebDriverWait(driver, 2, 0.1).until(
+                    lambda current: current.execute_script(fullscreen_active)
+                )
+                logger.success("Video fullscreen enabled.")
+                return True
+            except TimeoutException:
+                logger.warning("Fullscreen shortcut {} did not activate.", "+".join(keys))
+        logger.warning("Video playback continues without fullscreen.")
+        return False
 
     def save_failure_screenshot(self) -> str | None:
         if self.driver is None:
