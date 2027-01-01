@@ -1,13 +1,13 @@
-import asyncio
+from collections.abc import Callable
 
-import core.timer
-from core.parser import VideoTypes
-from core.player import play
+from PySide6.QtCore import QObject, QTimer
 
-timer = core.timer.Timer()
-async def is_time_to_start():
-    if timer.is_time_to_start():
-        play(VideoTypes.UNKNOWN)
-    await asyncio.sleep(30)
 
-asyncio.run(is_time_to_start())
+def start_playing(
+    parent: QObject, callback: Callable[[], None], interval_ms: int = 15_000
+) -> QTimer:
+    timer = QTimer(parent)
+    timer.setInterval(interval_ms)
+    timer.timeout.connect(callback)
+    timer.start()
+    return timer

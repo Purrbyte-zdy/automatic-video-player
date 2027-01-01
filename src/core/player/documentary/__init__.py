@@ -1,2 +1,2 @@
-class PlayDocumentary(object):
+class PlayDocumentary:
     pass

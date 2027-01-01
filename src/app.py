@@ -1,39 +1,44 @@
-import os
 import sys
-from json import load, dump
-from PySide6.QtWidgets import QApplication
-from RinUI import RinUIWindow
+
 from loguru import logger
+from PySide6.QtWidgets import QApplication
 
-# from core.python import setup_system_tray, ROOT_PATH
-from directories import ROOT_PATH, CONFIGS_PATH, LOGS_PATH, DRIVER_PATH
 from core import AppCentral
+from core.config import load_schedule, load_settings
+from core.runtime_paths import LOGS_PATH, QML_PATH
+from RinUI import RinUIWindow
 
-config_file = CONFIGS_PATH / "settings.json"
-with open(config_file, 'r+', encoding='UTF-8') as f: # Setting First Launch Mode.
-    config = load(f)
-    if config["first_launch"]:
-        LOGS_PATH.mkdir(exist_ok=True)
-        DRIVER_PATH.mkdir(exist_ok=True)
-        config["first_launch"] = False
-        f.seek(0)
-        dump(config, f, ensure_ascii=False, indent=4)
 
-# noinspection SpellCheckingInspection
-logger.add(sink=ROOT_PATH / "logs/AVP_{{time:MMDDHHmmss}}_{version}.log".format(version=config["app_version"]),
-           rotation="4 MB",
-           retention="7 days",
-           level="DEBUG")
+def configure_logging() -> str:
+    try:
+        LOGS_PATH.mkdir(parents=True, exist_ok=True)
+        logger.add(
+            LOGS_PATH / "AVP_{time:YYYYMMDD}.log",
+            rotation="4 MB",
+            retention="7 days",
+            level="DEBUG",
+        )
+    except OSError as exc:
+        logger.error("Cannot write log files to {}: {}", LOGS_PATH, exc)
+        return f"日志目录不可写（{LOGS_PATH}）：{exc}"
+    return ""
 
-project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
-sys.path.insert(0, project_root)
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     logger.info("App started.")
+    logging_warning = configure_logging()
+    if "--smoke-test" in sys.argv:
+        load_settings()
+        load_schedule()
+        if not (QML_PATH / "app.qml").is_file():
+            raise SystemExit(f"QML application resource not found: {QML_PATH / 'app.qml'}")
+        sys.exit(0)
     app = QApplication(sys.argv)
-    gallery = RinUIWindow("./ui/qml/app.qml")
+    gallery = RinUIWindow()
     instance = AppCentral()
     instance.setup_qml_context(gallery)
-    # setup_system_tray(app, gallery)
+    if logging_warning:
+        instance._set_status(logging_warning)
+    gallery.load(str(QML_PATH / "app.qml"))
     app.exec()
     logger.info("App ended.")

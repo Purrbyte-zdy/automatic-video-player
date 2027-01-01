@@ -18,32 +18,17 @@ FluentWindow {
         {
             title: qsTr("Start"),
             icon: "ic_fluent_play_20_regular",
-            page: Qt.resolvedUrl("pages/start.qml"),
+            page: Qt.createComponent(Qt.resolvedUrl("pages/start.qml")),
         },
         {
             title: qsTr("Schedule"),
             icon: "ic_fluent_cube_20_regular",
-            page: Qt.resolvedUrl("pages/schedule.qml"),
+            page: Qt.createComponent(Qt.resolvedUrl("pages/schedule.qml")),
         },
-        {
-            title: qsTr("News"),
-            icon: "ic_fluent_news_20_regular",
-            page: Qt.resolvedUrl("pages/news.qml"),
-        },
-        // {
-        //     title: qsTr("Documentaries"),
-        //     icon: "ic_fluent_video_20_regular",
-        //     page: Qt.resolvedUrl("pages/documentaries.qml"),
-        // },
-        // {
-        //     title: qsTr("Logs"),
-        //     icon: "ic_fluent_note_20_regular",
-        //     page: Qt.resolvedUrl("pages/logs.qml"),
-        // },
         {
             title: qsTr("Settings"),
             icon: "ic_fluent_settings_20_regular",
-            page: Qt.resolvedUrl("pages/settings.qml"),
+            page: Qt.createComponent(Qt.resolvedUrl("pages/settings.qml")),
         }
     ]
 

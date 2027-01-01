@@ -43,6 +43,8 @@ jobs: # 作业定义
 
       - name: 📦 Set up Python & Install uv # 步骤：设置 Python 并安装 uv 工具
         uses: astral-sh/setup-uv@v6 # 使用 setup-uv action
+        with:
+          python-version: "3.12"
 
       - name: 📦 Cache dependencies # 步骤：缓存依赖
         uses: actions/cache@v4 # 使用缓存 action
@@ -54,20 +56,17 @@ jobs: # 作业定义
 
       - name: 📦 Install dependencies # 步骤：安装依赖
         run: | # 运行 shell 命令
-          uv sync # 同步 uv 环境
-          uv pip install pyinstaller # 通过 uv 的 pip 安装 pyinstaller
+          uv sync --all-groups # 同步运行与构建依赖
 
       - name: 🔨 Build AVP (Windows) # 在 Windows 上构建
         if: runner.os == 'Windows' # 仅在 Windows runner 上执行
         shell: bash # 使用 bash shell
         run: | # 运行构建命令
           uv run pyinstaller --noconsole \
-            --icon "assets/images/logo.ico" \
-            --add-data "src/ui:src/ui" \
-            --add-data "src/plugins:src/plugins" \
-            --add-data "assets:assets" \
+            --collect-all RinUI \
+            --add-data "src/ui/qml;src/ui/qml" \
+            --add-data "configs;configs" \
             --add-data "LICENSE:." \
-            --paths=. \
             --contents-directory . \
             --name="Automatic Video Player" \
             src/app.py
@@ -77,12 +76,10 @@ jobs: # 作业定义
         shell: bash # 使用 bash shell
         run: | # 运行构建命令
           uv run pyinstaller --noconsole \
-            --icon "assets/images/logo.icns" \
-            --add-data "src/ui:src/ui" \
-            --add-data "src/plugins:src/plugins" \
-            --add-data "assets:assets" \
+            --collect-all RinUI \
+            --add-data "src/ui/qml:src/ui/qml" \
+            --add-data "configs:configs" \
             --add-data "LICENSE:." \
-            --paths=. \
             --contents-directory . \
             --name="Automatic Video Player" \
             src/app.py

@@ -1,29 +1,13 @@
 from loguru import logger
-from core.parser.video_type import Videos
+
 from core.parser import VideoTypes
 
 
-def play(video_type: VideoTypes, force_mode=False) -> None:
-    logger.debug("force_mode: {}", force_mode)
-    videos = Videos()
-    if video_type == VideoTypes.UNKNOWN:
-        video_type = videos.get_video_type()
-    logger.info(f"Today's video type: {video_type}")
-    if video_type == VideoTypes.NEWS:
-        logger.info("Playing news video...")
-        from core.player.news.xw30f import Play
-        player = Play(force_mode=force_mode)
-        finished_status = player.open_page()
-        match finished_status:
-            case True:
-                logger.success("News video playback finished successfully.")
-                player.exit_playing()
-            case False:
-                logger.error("News video playback failed.")
+def play(video_type: VideoTypes, force_mode: bool = False) -> bool:
+    if video_type not in {VideoTypes.NEWS, VideoTypes.UNKNOWN}:
+        logger.warning("Only CCTV news playback is supported by this MVP.")
+        return False
+    from core.service.playback import PlaybackService
 
-    elif video_type == VideoTypes.DOCUMENTARY:
-        logger.info("Playing documentary video...")
-        # player = PlayDocumentary()
-        # todo: playing documentary
-    else:
-        logger.warning("Unknown video type. Cannot play video.")
+    result = PlaybackService().play_news()
+    return result.success
