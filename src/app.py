@@ -2,11 +2,11 @@ import sys
 
 from loguru import logger
 from PySide6.QtWidgets import QApplication
+from RinUI import RinUIWindow
 
 from core import AppCentral
 from core.config import load_schedule, load_settings
 from core.runtime_paths import LOGS_PATH, QML_PATH
-from RinUI import RinUIWindow
 
 
 def configure_logging() -> str:
